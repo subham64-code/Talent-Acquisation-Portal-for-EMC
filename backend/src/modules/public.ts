@@ -228,9 +228,11 @@ const applySchema = z.object({
   experience: z
     .string()
     .trim()
-    .transform((v) => v.match(/\d+/)?.[0] ?? v)
-    .refine((v) => /^\d{1,2}$/.test(v), "Enter a valid experience in years (0-80).")
-    .refine((v) => Number(v) <= 80, "Enter a valid experience in years (0-80)."),
+    .refine((v) => {
+      const match = v.match(/^(\d{1,2})\s*(?:years?|yrs?)?$/i);
+      return Boolean(match && Number(match[1]) <= 80);
+    }, "Enter a valid experience in years (0-80).")
+    .transform((v) => v.match(/\d+/)?.[0] ?? "0"),
   cover_letter: z.string().optional().nullable(),
 });
 
