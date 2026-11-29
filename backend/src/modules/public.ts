@@ -35,6 +35,15 @@ function formatIst(value: Date | string | number): string {
   return `${IST_FORMATTER.format(date)} IST`;
 }
 
+function isValidEmailAddress(value: string): boolean {
+  const match = value.trim().match(/^([A-Z0-9._%+-]+)@([A-Z0-9.-]+\.[A-Z]{2,})$/i);
+  if (!match || !match[1] || !match[2]) return false;
+  const local = match[1];
+  const domain = match[2];
+  if (local.startsWith(".") || local.endsWith(".") || local.includes("..")) return false;
+  return !domain.split(".").some((part) => part.startsWith("-") || part.endsWith("-"));
+}
+
 function isOpenForApplications(opening: { status: string; deadline: Date | null; positions: number }): boolean {
   return opening.status === "PUBLISHED"
     && (!opening.deadline || opening.deadline.getTime() >= Date.now())
@@ -205,7 +214,7 @@ const applySchema = z.object({
   job_id: z.string().trim().min(1, "Select a job opening."),
   job_title: z.string().optional().nullable(),
   full_name: z.string().trim().min(2, "Enter your full name (at least 2 characters).").max(120, "Full name must be 120 characters or fewer."),
-  email: z.string().trim().email("Enter a valid email address.").transform((v) => v.toLowerCase()),
+  email: z.string().trim().min(1, "Enter a valid email address.").refine(isValidEmailAddress, "Enter a valid email address.").transform((v) => v.toLowerCase()),
   phone: z
     .string()
     .trim()
@@ -220,8 +229,8 @@ const applySchema = z.object({
     .string()
     .trim()
     .transform((v) => v.match(/\d+/)?.[0] ?? v)
-    .refine((v) => /^\d{1,2}$/.test(v), "Enter a valid experience in years (0-60).")
-    .refine((v) => Number(v) <= 60, "Enter a valid experience in years (0-60)."),
+    .refine((v) => /^\d{1,2}$/.test(v), "Enter a valid experience in years (0-80).")
+    .refine((v) => Number(v) <= 80, "Enter a valid experience in years (0-80)."),
   cover_letter: z.string().optional().nullable(),
 });
 

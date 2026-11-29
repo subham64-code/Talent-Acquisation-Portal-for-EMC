@@ -332,25 +332,17 @@ export function renderEmail(templateKey: string, data: TemplateData): RenderedEm
       break;
 
     case "application_confirmation":
-      subject = `Application received: ${jobTitle} at EMC`;
-      html = layout({
-        title: "Your application has been received",
-        eyebrow: "We have your application",
-        preheader: `Your application for ${jobTitle} has been received by EMC.`,
-        body:
-          p(`Dear ${esc(name)},`) +
-          p(`Thank you for applying for <strong>${esc(jobTitle)}</strong> at ${esc(company)}. We have received your application.`) +
-          detailTable([
-            ["Application ID", data.applicationCode],
-            ["Position", jobTitle],
-            ["Department", data.department],
-            ["Applied On", s(data, "appliedAt")],
-          ]) +
-          p(`Our recruitment team will review your profile. If your application progresses, we will reach out with the next steps.`),
-        ctaLabel: "View my application",
-        ctaUrl: s(data, "link", careerSiteUrl),
-        ctaColor: "orange",
-      });
+      subject = `Application received - ${s(data, "applicationCode")} - ${jobTitle}`;
+      html =
+        `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#171717">` +
+        `<p>Dear ${esc(name)},</p>` +
+        `<p>We received your application for ${esc(jobTitle)}.</p>` +
+        `<p>Application ID: ${esc(s(data, "applicationCode"))}</p>` +
+        `<p>Position: ${esc(jobTitle)}</p>` +
+        `<p>Submitted: ${esc(s(data, "appliedAt"))}</p>` +
+        `<p>Our HR team will review it and contact you if your application moves forward.</p>` +
+        `<p>Regards,<br>EMC HR Team</p>` +
+        `</div>`;
       break;
 
     case "candidate_shortlisted":
