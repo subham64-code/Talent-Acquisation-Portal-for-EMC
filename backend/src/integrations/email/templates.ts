@@ -29,6 +29,21 @@ function s(data: TemplateData, key: string, fallback = ""): string {
   return value === undefined || value === null || value === "" ? fallback : String(value);
 }
 
+function formatIstDateTime(value: unknown): string {
+  if (value === undefined || value === null || value === "") return "";
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }) + " IST";
+}
+
 function ctaButton(label: string, url: string, color: "green" | "orange" = "green"): string {
   if (!url) return "";
   const gradient =
@@ -329,7 +344,7 @@ export function renderEmail(templateKey: string, data: TemplateData): RenderedEm
             ["Application ID", data.applicationCode],
             ["Position", jobTitle],
             ["Department", data.department],
-            ["Applied On", data.appliedAt ? new Date(String(data.appliedAt)).toLocaleString() : ""],
+            ["Applied On", s(data, "appliedAt")],
           ]) +
           p(`Our recruitment team will review your profile. If your application progresses, we will reach out with the next steps.`),
         ctaLabel: "View my application",
@@ -367,7 +382,7 @@ export function renderEmail(templateKey: string, data: TemplateData): RenderedEm
           detailTable([
             ["Candidate", s(data, "candidateName", "—")],
             ["Round", data.round],
-            ["Date & Time", data.scheduledAt ? new Date(String(data.scheduledAt)).toLocaleString() : ""],
+            ["Date & Time", formatIstDateTime(data.scheduledAt)],
             ["Time Zone", data.timezone],
             ["Mode", data.mode],
             ["Location", data.location],
@@ -394,7 +409,7 @@ export function renderEmail(templateKey: string, data: TemplateData): RenderedEm
           p(`Your interview for <strong>${esc(jobTitle)}</strong> has been ${templateKey === "interview_rescheduled" ? "rescheduled" : "scheduled"}. Here are the details:`) +
           detailTable([
             ["Round", data.round],
-            ["Date & Time", data.scheduledAt ? new Date(String(data.scheduledAt)).toLocaleString() : ""],
+            ["Date & Time", formatIstDateTime(data.scheduledAt)],
             ["Time Zone", data.timezone],
             ["Mode", data.mode],
             ["Location", data.location],
@@ -530,7 +545,7 @@ export function renderEmail(templateKey: string, data: TemplateData): RenderedEm
           detailTable([
             ["Application ID", data.applicationCode],
             ["Documents Required", data.documentCount],
-            ["Link Expires", data.expiresAt ? new Date(String(data.expiresAt)).toLocaleString() : ""],
+            ["Link Expires", formatIstDateTime(data.expiresAt)],
           ]) +
           p(`All documents are transmitted over a secure channel and are visible only to authorised EMC HR staff.`),
         ctaLabel: "Open document portal",

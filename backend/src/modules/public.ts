@@ -19,6 +19,22 @@ import { publicRateLimiter, applicationRateLimiter } from "../middleware/rateLim
 const router = express.Router();
 router.use(publicRateLimiter);
 
+const IST_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+});
+
+function formatIst(value: Date | string | number): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${IST_FORMATTER.format(date)} IST`;
+}
+
 function isOpenForApplications(opening: { status: string; deadline: Date | null; positions: number }): boolean {
   return opening.status === "PUBLISHED"
     && (!opening.deadline || opening.deadline.getTime() >= Date.now())
@@ -159,7 +175,9 @@ router.get(
         status: application.status,
         statusLabel: APPLICATION_STATUS_LABELS[application.status] ?? application.status,
         appliedAt: application.appliedAt,
+        appliedAtIST: formatIst(application.appliedAt),
         updatedAt: application.updatedAt,
+        updatedAtIST: formatIst(application.updatedAt),
         candidateName: application.candidate.fullName,
         jobTitle: application.jobOpening.title,
         jobCode: application.jobOpening.jobCode,
@@ -184,10 +202,10 @@ const MOBILE_REGEX = /^[6-9]\d{9}$/;
 // phones like "+91 98765 43210" and experience like "3 years" — those are
 // normalized below so both the original form and the live site work unchanged.
 const applySchema = z.object({
-  job_id: z.string().min(1),
+  job_id: z.string().trim().min(1, "Select a job opening."),
   job_title: z.string().optional().nullable(),
-  full_name: z.string().min(2).max(120),
-  email: z.string().email().transform((v) => v.trim().toLowerCase()),
+  full_name: z.string().trim().min(2, "Enter your full name (at least 2 characters).").max(120, "Full name must be 120 characters or fewer."),
+  email: z.string().trim().email("Enter a valid email address.").transform((v) => v.toLowerCase()),
   phone: z
     .string()
     .trim()
@@ -360,7 +378,7 @@ router.post(
       templateKey: "application_confirmation",
       data: {
         name: candidate.fullName, jobTitle: application.jobOpening.title, applicationCode: application.applicationCode,
-        department: application.jobOpening.department?.name, appliedAt: application.appliedAt.toISOString(),
+        department: application.jobOpening.department?.name, appliedAt: formatIst(application.appliedAt),
         link: `${env.trackApplicationUrl}?ref=${encodeURIComponent(application.applicationCode)}&email=${encodeURIComponent(candidate.email)}`,
       },
       metadata: { applicationId: application.id },
@@ -378,6 +396,7 @@ router.post(
       reference: application.applicationCode,
       applicationId: application.id,
       emailStatus: emailResult.status,
+      appliedAtIST: formatIst(application.appliedAt),
       application: {
         id: application.id,
         applicationCode: application.applicationCode,
@@ -385,6 +404,7 @@ router.post(
         jobTitle: application.jobOpening.title,
         department: application.jobOpening.department?.name ?? null,
         appliedAt: application.appliedAt,
+        appliedAtIST: formatIst(application.appliedAt),
       },
     });
   }),
