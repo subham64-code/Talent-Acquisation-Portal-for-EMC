@@ -20,6 +20,14 @@ function formatIstDateTime(value) {
   }) + ' IST';
 }
 
+function isValidEmailAddress(value) {
+  const match = String(value || '').trim().match(/^([A-Z0-9._%+-]+)@([A-Z0-9.-]+\.[A-Z]{2,})$/i);
+  if (!match) return false;
+  const [local, domain] = [match[1], match[2]];
+  if (local.startsWith('.') || local.endsWith('.') || local.includes('..')) return false;
+  return !domain.split('.').some((part) => part.startsWith('-') || part.endsWith('-'));
+}
+
 const PIN_ICON = '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="vertical-align:middle; margin-right:4px;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>';
 
 let JOBS_DATA = [];
@@ -328,7 +336,7 @@ function submitApplication(form, job) {
 
   const errors = [];
   if (fullName.length < 2) errors.push('Enter your full name (at least 2 characters).');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Enter a valid email address.');
+  if (!isValidEmailAddress(email)) errors.push('Enter a valid email address.');
 
   let phoneDigits = phone.replace(/\D/g, '');
   if (phoneDigits.length === 12 && phoneDigits.startsWith('91')) phoneDigits = phoneDigits.slice(2);
@@ -337,8 +345,8 @@ function submitApplication(form, job) {
 
   const experienceMatch = experience.match(/\d+/);
   const experienceYears = experienceMatch ? Number(experienceMatch[0]) : NaN;
-  if (!Number.isFinite(experienceYears) || experienceYears < 0 || experienceYears > 60) {
-    errors.push('Enter valid years of experience (0-60).');
+  if (!Number.isFinite(experienceYears) || experienceYears < 0 || experienceYears > 80) {
+    errors.push('Enter valid years of experience (0-80).');
   }
 
   if (!resume || typeof resume !== 'object' || !resume.name || !resume.size) {
