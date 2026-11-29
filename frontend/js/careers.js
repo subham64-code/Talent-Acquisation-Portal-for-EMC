@@ -88,7 +88,7 @@ function renderCurrentList() {
 }
 
 function openingsSignature(items) {
-  return (items || []).map(j => j.id + ':' + j.title + ':' + (j.deadline || '')).join('|');
+  return JSON.stringify(items || []);
 }
 
 function loadOpenings() {
