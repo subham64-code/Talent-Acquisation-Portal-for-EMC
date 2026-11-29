@@ -10,6 +10,16 @@ function escapeHTML(str) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+function formatIstDateTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hour12: true
+  }) + ' IST';
+}
+
 const PIN_ICON = '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="vertical-align:middle; margin-right:4px;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>';
 
 let JOBS_DATA = [];
@@ -267,6 +277,27 @@ function showFormMsg(el, text, ok) {
   el.className = 'apply-msg ' + (ok ? 'ok' : 'err');
 }
 
+function showFormErrors(el, errors) {
+  el.style.display = 'block';
+  el.className = 'apply-msg err';
+  el.innerHTML = '<strong>Please correct the following:</strong>' +
+    '<ul style="margin:6px 0 0 18px; padding:0;">' +
+    errors.map((error) => '<li>' + escapeHTML(error) + '</li>').join('') + '</ul>';
+}
+
+function showApplySuccess(el, appId, appliedAt, emailStatus) {
+  const lines = ['<strong>Application submitted successfully.</strong>'];
+  if (appId) lines.push('Application ID: <strong>' + escapeHTML(appId) + '</strong>');
+  if (appliedAt) lines.push('Submitted at: ' + escapeHTML(appliedAt));
+  lines.push(emailStatus === 'SENT'
+    ? 'A confirmation email has been sent to the email address you provided.'
+    : 'A confirmation email is being sent to the email address you provided.');
+  lines.push('Our HR team will review your application and contact you soon.');
+  el.style.display = 'block';
+  el.className = 'apply-msg ok';
+  el.innerHTML = lines.map((line, index) => index === 0 ? line : '<div>' + line + '</div>').join('');
+}
+
 function extractApplicationId(json) {
   if (!json) return '';
   const data = typeof json.data === 'object' && json.data ? json.data : null;
@@ -292,10 +323,39 @@ function submitApplication(form, job) {
   const email = (formData.get('email') || '').toString().trim();
   const phone = (formData.get('phone') || '').toString().trim();
   const experience = (formData.get('experience') || '').toString().trim();
+  const coverLetter = (formData.get('coverLetter') || '').toString().trim();
+  const resume = formData.get('resume');
 
-  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  if (!fullName || !emailOk || !phone || !experience) {
-    showFormMsg(msg, 'Please fill all required fields with a valid email address.', false);
+  const errors = [];
+  if (fullName.length < 2) errors.push('Enter your full name (at least 2 characters).');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Enter a valid email address.');
+
+  let phoneDigits = phone.replace(/\D/g, '');
+  if (phoneDigits.length === 12 && phoneDigits.startsWith('91')) phoneDigits = phoneDigits.slice(2);
+  else if (phoneDigits.length === 11 && phoneDigits.startsWith('0')) phoneDigits = phoneDigits.slice(1);
+  if (!/^[6-9]\d{9}$/.test(phoneDigits)) errors.push('Enter a valid 10-digit phone number.');
+
+  const experienceMatch = experience.match(/\d+/);
+  const experienceYears = experienceMatch ? Number(experienceMatch[0]) : NaN;
+  if (!Number.isFinite(experienceYears) || experienceYears < 0 || experienceYears > 60) {
+    errors.push('Enter valid years of experience (0-60).');
+  }
+
+  if (!resume || typeof resume !== 'object' || !resume.name || !resume.size) {
+    errors.push('Attach your CV (PDF, DOC or DOCX, maximum 10 MB).');
+  } else {
+    const extension = (resume.name.split('.').pop() || '').toLowerCase();
+    if (!['pdf', 'doc', 'docx'].includes(extension)) {
+      errors.push('Attach your CV as a PDF, DOC or DOCX file.');
+    } else if (resume.size > 10 * 1024 * 1024) {
+      errors.push('Your CV must be 10 MB or smaller.');
+    }
+  }
+
+  if (errors.length) {
+    btn.disabled = false;
+    btn.textContent = 'Submit Application →';
+    showFormErrors(msg, errors);
     return;
   }
 
@@ -317,16 +377,11 @@ function submitApplication(form, job) {
       }
       form.reset();
       btn.textContent = 'Submitted ✓';
+      const data = json && json.data ? json.data : {};
       const appId = extractApplicationId(json);
-      const emailStatus = json && json.data ? json.data.emailStatus : '';
-      const emailLine = emailStatus === 'SENT'
-        ? ' A confirmation email has been sent to your email address.'
-        : ' A confirmation email is being sent to your email address.';
-      const successText = appId
-        ? 'Application submitted successfully! Your application ID: ' + appId + '.' + emailLine + ' EMC HR team will get in touch soon.'
-        : 'Application submitted successfully!' + emailLine + ' EMC HR team will get in touch soon.';
-      showFormMsg(msg, successText, true);
-      setTimeout(() => window.emcModal.close(), 3000);
+      const appliedAt = data.appliedAtIST || formatIstDateTime(data.application && data.application.appliedAt || data.appliedAt);
+      showApplySuccess(msg, appId, appliedAt, data.emailStatus);
+      setTimeout(() => window.emcModal.close(), 6000);
     })
     .catch((err) => {
       btn.disabled = false;
@@ -335,12 +390,18 @@ function submitApplication(form, job) {
       const body = encodeURIComponent(
         'Position: ' + job.title + '\nName: ' + fullName +
         '\nEmail: ' + email + '\nPhone: ' + phone +
-        '\nExperience: ' + experience + '\n\n' + (formData.get('coverLetter') || '')
+        '\nExperience: ' + experience + '\n\n' + coverLetter
       );
+      const serverMessage = err && err.message ? String(err.message) : '';
+      const issues = [];
+      if (serverMessage) issues.push(serverMessage);
+      issues.push('Please review your details and try again.');
       msg.style.display = 'block';
       msg.className = 'apply-msg err';
-      msg.innerHTML = (err && err.message ? err.message + '. ' : '') +
-        'Application online submit nahi ho paayi. Please try again, ya ' +
-        '<a href="mailto:' + HR_EMAIL + '?subject=' + subject + '&body=' + body + '" style="color:inherit; text-decoration:underline;">email se bhej do</a> (CV attach karke).';
+      msg.innerHTML = '<strong>We could not submit your application online.</strong>' +
+        '<ul style="margin:6px 0 6px 18px; padding:0;">' +
+        issues.map((issue) => '<li>' + escapeHTML(issue) + '</li>').join('') + '</ul>' +
+        '<div>If the problem continues, <a href="mailto:' + HR_EMAIL + '?subject=' + subject + '&body=' + body +
+        '" style="color:inherit; text-decoration:underline;">email the HR team</a> with your CV attached.</div>';
     });
 }
