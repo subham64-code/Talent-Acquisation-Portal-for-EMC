@@ -343,8 +343,8 @@ function submitApplication(form, job) {
   else if (phoneDigits.length === 11 && phoneDigits.startsWith('0')) phoneDigits = phoneDigits.slice(1);
   if (!/^[6-9]\d{9}$/.test(phoneDigits)) errors.push('Enter a valid 10-digit phone number.');
 
-  const experienceMatch = experience.match(/\d+/);
-  const experienceYears = experienceMatch ? Number(experienceMatch[0]) : NaN;
+  const experienceMatch = experience.match(/^(\d{1,2})\s*(?:years?|yrs?)?$/i);
+  const experienceYears = experienceMatch ? Number(experienceMatch[1]) : NaN;
   if (!Number.isFinite(experienceYears) || experienceYears < 0 || experienceYears > 80) {
     errors.push('Enter valid years of experience (0-80).');
   }

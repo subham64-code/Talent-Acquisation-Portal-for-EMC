@@ -26,7 +26,11 @@ const normalizePhone = (value) => {
   return digits;
 };
 
-const normalizeExperience = (value) => value.match(/\d+/)?.[0] ?? value;
+const normalizeExperience = (value) => {
+  const trimmed = value.trim();
+  const match = trimmed.match(/^(\d{1,2})\s*(?:years?|yrs?)?$/i);
+  return match && Number(match[1]) <= 80 ? match[1] : trimmed;
+};
 
 const normalizeApplyForm = async (request) => {
   const source = await request.formData();
